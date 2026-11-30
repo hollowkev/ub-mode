@@ -32,6 +32,7 @@ Every time you are asked to make a change follow:
 * See it fail for the reason you expect.
 * Make the smallest change that makes it pass.
 * If an honest test is impractical, do not write a bad one.
+* For C/C++ review, use the host test and coverage track in [C/C++ dual-track review](references/cpp-embedded-dual-track.md).
 
 ## Redesign From First Principles
 
@@ -71,6 +72,7 @@ Every time you are asked to make a change follow:
 * Check the data where it enters.
 * Inside, trust it.
 * Keep the business logic in a pure function.
+* For C/C++ review, use the static track in [C/C++ dual-track review](references/cpp-embedded-dual-track.md). Load [personal embedded review rules](references/personal-embedded-rules.md) for embedded targets.
 
 ### Type System Discipline
 
@@ -122,6 +124,8 @@ Every time you are asked to make a change follow:
 * Kill the survivors.
 * Delete dead code.
 
+For C/C++ review, use the tool adapters and evidence rules in [C/C++ dual-track review](references/cpp-embedded-dual-track.md) alongside the Crapper, Dryer, and Mutator requirements above.
+
 ## Refactoring
 
 * Pin what the code does.
@@ -134,6 +138,7 @@ Every time you are asked to make a change follow:
 
 * Keep a log of every action you take and the reason you took it.
 * Report that log upon completion.
+* For C/C++ review, include the per-check result and coverage limits from [C/C++ dual-track review](references/cpp-embedded-dual-track.md).
 
 ## Guard the Context Window
 
