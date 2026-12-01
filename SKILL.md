@@ -32,7 +32,7 @@ Every time you are asked to make a change follow:
 * See it fail for the reason you expect.
 * Make the smallest change that makes it pass.
 * If an honest test is impractical, do not write a bad one.
-* For C/C++ review, use the host test and coverage track in [C/C++ dual-track review](references/cpp-embedded-dual-track.md).
+* For C/C++ review, use the host test and coverage rules in the [C/C++ review core](references/cpp-review-core.md).
 
 ## Redesign From First Principles
 
@@ -72,7 +72,7 @@ Every time you are asked to make a change follow:
 * Check the data where it enters.
 * Inside, trust it.
 * Keep the business logic in a pure function.
-* For C/C++ review, use the static track in [C/C++ dual-track review](references/cpp-embedded-dual-track.md). Load [personal embedded review rules](references/personal-embedded-rules.md) for embedded targets.
+* For C/C++ review, use the scope and static analysis rules in the [C/C++ review core](references/cpp-review-core.md).
 
 ### Type System Discipline
 
@@ -124,11 +124,17 @@ Every time you are asked to make a change follow:
 * Kill the survivors.
 * Delete dead code.
 
-For C/C++ review, use the tool adapters and evidence rules in [C/C++ dual-track review](references/cpp-embedded-dual-track.md) alongside the Crapper, Dryer, and Mutator requirements above.
+For C/C++ review, use the tool adapters and evidence rules in the [C/C++ review core](references/cpp-review-core.md) alongside the Crapper, Dryer, and Mutator requirements above.
+
+## C/C++ review routing
+
+* Start with the [C/C++ review core](references/cpp-review-core.md) for each selected build target. Prefer the domain explicitly selected for that target. Otherwise infer the domain from its compiler target and build configuration. The host OS, directory names, or a compilation database alone provide insufficient evidence.
+* For a Linux target, add only the [Linux C/C++ profile](references/cpp-linux-profile.md). For an embedded target, add the [embedded C/C++ overlay](references/cpp-embedded-dual-track.md) and [personal embedded review rules](references/personal-embedded-rules.md).
+* Route mixed repositories per build target. If the available evidence is insufficient, keep the core checks, record the domain as unconfirmed, and leave domain-specific production gates pending.
 
 ## C/C++ tool inventory and CLI
 
-Use the tools at the applicable stages of the [C/C++ dual-track review](references/cpp-embedded-dual-track.md).
+Use the tools at the applicable stages of the [C/C++ review core](references/cpp-review-core.md) and the selected domain profile.
 
 | Stage | Tools | Evidence |
 | --- | --- | --- |
@@ -164,7 +170,7 @@ python scripts/cpp_review.py --repo "<repo>" --sources "<source-1>" "<source-2>"
 
 * Keep a log of every action you take and the reason you took it.
 * Report that log upon completion.
-* For C/C++ review, include the per-check result and coverage limits from [C/C++ dual-track review](references/cpp-embedded-dual-track.md).
+* For C/C++ review, include the per-check result and coverage limits from the [C/C++ review core](references/cpp-review-core.md).
 
 ## Guard the Context Window
 
