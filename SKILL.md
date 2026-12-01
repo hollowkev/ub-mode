@@ -157,6 +157,10 @@ python scripts/cpp_review.py --repo "<repo>" --sources "<source-1>" "<source-2>"
 * Repeat `--owned-root` to identify project-owned directories, such as `--owned-root main` or `--owned-root Core/Src --owned-root Core/Inc`. Relative roots resolve from `--repo`. `--cppcheck-fail-scope all|owned` defaults to `all`. Select `owned` with at least one valid root to let only non-`information` diagnostics in owned files or without a file location trigger `FAIL`. The report retains all diagnostics and includes `counts_by_scope` and `gate_scope`.
 * Use `--host-cmd` for the project's host test and coverage command and `--clang-cmd` for its target static-analysis command. The Clang runner writes `planned`, `invoked`, `parse_failed`, `skipped` and `warnings` to the JSON path supplied in `CPP_REVIEW_CLANG_REPORT`. The CLI checks that evidence before reporting a Clang result.
 * Read the per-check `PASS / FAIL / SKIPPED / EXEC_ERROR` results in the terminal and `summary.json`. A missing tool or delegated command is `SKIPPED`, and other configured checks still run. A required check that was skipped leaves the full review incomplete.
+* Use `--profile {linux,embedded,auto}` to enable the production gate for the selected target. `auto` uses the selected compilation commands to infer the domain and records `unconfirmed` when the target evidence is insufficient or mixed.
+* Repeat `--check-cmd NAME=<JSON argv>` in profile mode to configure external checkers. Repeat `--require-check NAME` to make a check required for the target. Set a per-check budget with `--check-timeout SECONDS` (default 120 seconds).
+* External runners write a JSON object with `status`, `reason`, and `artifacts` to the path in `CPP_REVIEW_CHECK_REPORT`. `PASS` and `FAIL` require a list of nonempty report files named relative to `--out-dir`. Runners exit `0`, or `1` for `FAIL`.
+* With `--profile`, read the production gate result and evidence paths in `profile-summary.json`. A required `SKIPPED` marks the review incomplete and returns a nonzero exit code. `summary.json` retains its `version: 1` schema. Without `--profile`, the `v0.2.2` invocation behavior applies.
 
 ## Refactoring
 
