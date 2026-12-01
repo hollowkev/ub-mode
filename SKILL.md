@@ -148,6 +148,7 @@ python scripts/cpp_review.py --repo "<repo>" --sources "<source-1>" "<source-2>"
 
 * Use `--repo` for the project root, `--sources` for the source-file allowlist and `--checks` for the comma-separated check list. Use `--out-dir` for raw reports and `summary.json`.
 * Use `--compile-commands` to supply the optional Cppcheck compilation database. The CLI scopes it to `--sources`. With the option omitted, Cppcheck scans the selected files directly. Use `--lizard-bin` and `--cppcheck-bin` to select explicit executables.
+* Repeat `--owned-root` to identify project-owned directories, such as `--owned-root main` or `--owned-root Core/Src --owned-root Core/Inc`. Relative roots resolve from `--repo`. `--cppcheck-fail-scope all|owned` defaults to `all`. Select `owned` with at least one valid root to let only non-`information` diagnostics in owned files or without a file location trigger `FAIL`. The report retains all diagnostics and includes `counts_by_scope` and `gate_scope`.
 * Use `--host-cmd` for the project's host test and coverage command and `--clang-cmd` for its target static-analysis command. The Clang runner writes `planned`, `invoked`, `parse_failed`, `skipped` and `warnings` to the JSON path supplied in `CPP_REVIEW_CLANG_REPORT`. The CLI checks that evidence before reporting a Clang result.
 * Read the per-check `PASS / FAIL / SKIPPED / EXEC_ERROR` results in the terminal and `summary.json`. A missing tool or delegated command is `SKIPPED`, and other configured checks still run. A required check that was skipped leaves the full review incomplete.
 

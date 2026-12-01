@@ -172,6 +172,23 @@ def read_cppcheck(path):
     return counts, diagnostics, malformed
 
 
+def cppcheck_scope_counts(diagnostics, repo, owned_roots):
+    counts = {scope: dict.fromkeys(SEVERITIES, 0) for scope in ("owned", "external", "unscoped")}
+    for diagnostic in diagnostics:
+        file = next((loc["file"] for loc in diagnostic["locations"] if loc.get("file", "").strip()), None)
+        if file is None:
+            scope = "unscoped"
+        else:
+            scope = "external"
+            if owned_roots:
+                path = (repo / file).resolve()
+                if any(path.is_relative_to(root) for root in owned_roots):
+                    scope = "owned"
+        severity = diagnostic.get("severity", "")
+        counts[scope][severity] = counts[scope].get(severity, 0) + 1
+    return counts
+
+
 def run_cppcheck(args, repo, out, sources, deadline):
     tool, missing = find_tool("cppcheck", args.cppcheck_bin, repo)
     if not tool:
@@ -190,17 +207,25 @@ def run_cppcheck(args, repo, out, sources, deadline):
         return result("EXEC_ERROR", error, **info)
     try:
         counts, diagnostics, malformed = read_cppcheck(out / info["stderr"])
-    except (OSError, ValueError, ET.ParseError) as exc:
+        counts_by_scope = cppcheck_scope_counts(diagnostics, repo, args.owned_root)
+    except (OSError, RuntimeError, ValueError, ET.ParseError) as exc:
         return result("EXEC_ERROR", f"Cppcheck XML: {exc}", **info)
+    gate_scope = args.cppcheck_fail_scope
     reason = ", ".join(f"{name}={count}" for name, count in counts.items())
+    if gate_scope == "owned":
+        gated = sum(count for scope in ("owned", "unscoped")
+                    for name, count in counts_by_scope[scope].items() if name != "information")
+        reason += f" (gate=owned, gated={gated})"
+    else:
+        gated = sum(counts[name] for name in SEVERITIES if name != "information")
     if malformed:
         status = "EXEC_ERROR"
-    elif any(counts[name] for name in SEVERITIES if name != "information"):
+    elif gated:
         status = "FAIL"
     else:
         status = "PASS"
     return result(status, reason, **info, mode="project" if args.compile_commands else "sources",
-                  counts=counts, diagnostics=diagnostics)
+                  counts=counts, diagnostics=diagnostics, counts_by_scope=counts_by_scope, gate_scope=gate_scope)
 
 
 def run_delegated(name, command_text, repo, out, sources, deadline):
@@ -260,6 +285,10 @@ def parse_args():
     parser.add_argument("--checks", default=",".join(CHECKS), help="comma-separated check names")
     parser.add_argument("--compile-commands", type=Path, help="compilation database for Cppcheck, relative to repo")
     parser.add_argument("--cppcheck-args", action="append", default=[], help="extra options as native command line or JSON argv")
+    parser.add_argument("--owned-root", action="append", default=[],
+                        help="owned source directory relative to repo or absolute (repeatable)")
+    parser.add_argument("--cppcheck-fail-scope", choices=("all", "owned"), default="all",
+                        help="gate on all diagnostics or only owned and unscoped diagnostics (default: all)")
     parser.add_argument("--host-cmd", help="host test command as native command line or JSON argv")
     parser.add_argument("--clang-cmd", help="clang runner command as native command line or JSON argv")
     parser.add_argument("--out-dir", required=True, type=Path)
@@ -279,6 +308,18 @@ def parse_args():
     args.sources = list(dict.fromkeys((args.repo / source).resolve() for source in args.sources))
     if any(not source.is_relative_to(args.repo) or not source.is_file() for source in args.sources):
         parser.error("--sources must name existing files within --repo")
+    owned_roots = []
+    for value in args.owned_root:
+        try:
+            root = (args.repo / value).resolve() if value.strip() else None
+            if root is None or not root.is_dir():
+                parser.error(f"--owned-root must name an existing directory: {value!r}")
+        except (OSError, RuntimeError, ValueError) as exc:
+            parser.error(f"invalid --owned-root {value!r}: {exc}")
+        owned_roots.append(root)
+    if args.cppcheck_fail_scope == "owned" and not owned_roots:
+        parser.error("--cppcheck-fail-scope owned requires at least one valid --owned-root")
+    args.owned_root = owned_roots
     if args.compile_commands:
         args.compile_commands = (args.repo / args.compile_commands).resolve()
     return args
