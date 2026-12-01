@@ -37,3 +37,33 @@ Cppcheck 是可选的第二静态分析器，使用可用的编译数据库。Cp
 - Crapper 仍采用每函数 `CRAP < 10`。Lizard 单列圈复杂度，可与同一函数的实测覆盖率关联。圈复杂度达到 10 时直接判定该函数不满足门槛。缺失覆盖率的其余函数保留未测状态。记录工具版本与覆盖口径。
 - Dryer 保留相似度 0.8 的原有门槛。PMD CPD 的最小令牌数和重复位置单列，由项目配置选择是否用于补充审查。
 - Mutator 保留对未覆盖和存活变异的检查。将 Mull 的存活项关联到行为用例，并记录需要补测的语义。
+
+## 跨平台薄 CLI 调用模板
+
+从技能根目录调用，替换尖括号占位。`--sources` 选择本次分析的编译单元，`--owned-root` 标记自有源码和头文件目录，可重复传入。相对源码、根目录和编译数据库路径以 `--repo` 为基准。每次使用独立的 `--out-dir` 保存原始报告与 `summary.json`。
+
+### ESP-IDF（编译数据库）
+
+使用与目标板配置匹配的编译数据库和现有生成头文件。显式传入主机测试与覆盖率命令，以及目标 Clang 分析入口。Clang 入口按 `CPP_REVIEW_CLANG_REPORT` 提供编译单元与诊断计数。
+
+```text
+python scripts/cpp_review.py --repo "<project-root>" --sources "<source-1>" "<source-2>" --checks lizard,cppcheck,host,clang --compile-commands "<compile-db>" --owned-root main --cppcheck-fail-scope owned --host-cmd "<host-test-with-coverage-command>" --clang-cmd "<clang-analysis-runner>" --out-dir "<report-dir>"
+```
+
+### STM32 CMake / CubeIDE（已有编译数据库）
+
+选用当前目标和配置导出的编译数据库。确认所选源文件都在数据库中，按实际工程布局填写自有目录。以下为有数据库时的通用模板。
+
+```text
+python scripts/cpp_review.py --repo "<project-root>" --sources "<source-1>" "<source-2>" --checks lizard,cppcheck --compile-commands "<compile-db>" --owned-root Core/Src --owned-root Core/Inc --cppcheck-fail-scope owned --out-dir "<report-dir>"
+```
+
+### STM32 Keil MDK（无编译数据库）
+
+从启用的 Keil 目标读取头文件搜索路径和宏，按需重复 `--cppcheck-args`。以下以 ARM Compiler 5 为例，补 `-D__CC_ARM` 让 CMSIS 选中对应编译器分支。ARM Compiler 6 与 ARM-GCC 用实际工具链的预定义宏，分别核对 `__ARMCC_VERSION` 与 `__GNUC__` 及其值。按目标补齐其他头路径或宏。若路径含空格，可把每个完整的 `-I` 参数作为 JSON 参数数组中的一个元素传入 `--cppcheck-args`。
+
+```text
+python scripts/cpp_review.py --repo "<project-root>" --sources "<source-1>" "<source-2>" --checks lizard,cppcheck,host,clang --owned-root Core/Src --owned-root Core/Inc --cppcheck-fail-scope owned --cppcheck-args=-ICore/Inc "--cppcheck-args=-I<hal-include-dir>" "--cppcheck-args=-I<cmsis-core-include-dir>" "--cppcheck-args=-I<cmsis-device-include-dir>" --cppcheck-args=-DUSE_HAL_DRIVER "--cppcheck-args=-D<device-macro>" --cppcheck-args=-D__CC_ARM --out-dir "<report-dir>"
+```
+
+核对原始 XML、扫描文件和 `counts_by_scope`。即使诊断位于外部 CMSIS 头且 `gate_scope` 为 `owned`，Cppcheck 报告的预处理错误仍全局判为 `EXEC_ERROR`。前序工具无执行错误时，未配置命令的 `host` 和 `clang` 分别以缺少对应参数标记 `SKIPPED`。裸源扫描的覆盖范围以传入的宏、路径和源文件为准。
