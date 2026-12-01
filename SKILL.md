@@ -126,6 +126,31 @@ Every time you are asked to make a change follow:
 
 For C/C++ review, use the tool adapters and evidence rules in [C/C++ dual-track review](references/cpp-embedded-dual-track.md) alongside the Crapper, Dryer, and Mutator requirements above.
 
+## C/C++ tool inventory and CLI
+
+Use the tools at the applicable stages of the [C/C++ dual-track review](references/cpp-embedded-dual-track.md).
+
+| Stage | Tools | Evidence |
+| --- | --- | --- |
+| Target static analysis | Clang-Tidy + Clang Static Analyzer | Use the target compilation database and verify translation-unit coverage. |
+| Supplementary static analysis | Cppcheck | Use the compilation database when available, or scan selected source files. |
+| Complexity and CRAP | Lizard | Record cyclomatic complexity per function and use measured coverage for CRAP. |
+| Host test coverage | gcov / gcovr / llvm-cov | Collect coverage from the matching instrumented GCC or Clang host build. |
+| Duplicate code | PMD CPD | Report matching token sequences alongside the Dryer check. |
+| Host runtime diagnostics | ASan / UBSan | Run host suites with supported sanitizer runtimes and report each independently. |
+| Mutation testing | Mull | Run compatible Clang-built host suites and record survivors and untested mutations. |
+
+Run [the review CLI](scripts/cpp_review.py) from this skill directory with project inputs.
+
+~~~text
+python scripts/cpp_review.py --repo "<repo>" --sources "<source-1>" "<source-2>" --checks lizard,cppcheck,host,clang --out-dir "<report-dir>"
+~~~
+
+* Use `--repo` for the project root, `--sources` for the source-file allowlist and `--checks` for the comma-separated check list. Use `--out-dir` for raw reports and `summary.json`.
+* Use `--compile-commands` to supply the optional Cppcheck compilation database. The CLI scopes it to `--sources`. With the option omitted, Cppcheck scans the selected files directly. Use `--lizard-bin` and `--cppcheck-bin` to select explicit executables.
+* Use `--host-cmd` for the project's host test and coverage command and `--clang-cmd` for its target static-analysis command. The Clang runner writes `planned`, `invoked`, `parse_failed`, `skipped` and `warnings` to the JSON path supplied in `CPP_REVIEW_CLANG_REPORT`. The CLI checks that evidence before reporting a Clang result.
+* Read the per-check `PASS / FAIL / SKIPPED / EXEC_ERROR` results in the terminal and `summary.json`. A missing tool or delegated command is `SKIPPED`, and other configured checks still run. A required check that was skipped leaves the full review incomplete.
+
 ## Refactoring
 
 * Pin what the code does.
